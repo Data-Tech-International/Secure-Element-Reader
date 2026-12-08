@@ -19,6 +19,7 @@ using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using MessageBoxAvaloniaEnums = MessageBox.Avalonia.Enums;
@@ -29,6 +30,7 @@ namespace SecureElementReader.ViewModels
     {
         private readonly CompositeDisposable _disposables = new CompositeDisposable();
         private IDisposable _subscription;
+        private readonly SemaphoreSlim _cardReadLock = new SemaphoreSlim(1, 1);
 
         public Reactive.Bindings.ReactiveCollection<string> Readers { get; }
         public Reactive.Bindings.ReactiveCommand RefreshReaderListCommand { get; }
@@ -154,28 +156,37 @@ namespace SecureElementReader.ViewModels
 
         private async Task GetCertDetails()
         {
-
-            _applicationDispatcher.Dispatch(() => ShowLoadingOverlay(this));
-
-            var details = _cardReaderService.GetCertDetails();
-            if (details.ErrorCodes.Count > 0)
+            // MonitorInitialized, CardInserted and the Get Certificate button can each start a read;
+            // run them one at a time so their APDUs do not interleave on the same reader.
+            await _cardReadLock.WaitAsync();
+            try
             {
-                await _applicationDispatcher.DispatchAsync(() => ShowMessage(details.ErrorCodes));
-            }
-            else
-            {
-                CertDetailsViewModel.CertDetailsModel = details;
-                CertDetailsViewModel.SetVerifyFields();
+                _applicationDispatcher.Dispatch(() => ShowLoadingOverlay(this));
 
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                var details = _cardReaderService.GetCertDetails();
+                if (details.ErrorCodes.Count > 0)
                 {
-                    _taxCoreApiProxy.Configure(CertDetailsViewModel.CertDetailsModel.UniqueIdentifier, CertDetailsViewModel.CertDetailsModel.CommonName, CertDetailsViewModel.CertDetailsModel.ApiUrl);
-                    var internalDataStatus = await SubmitInternalData();
-                    var commandsStatus = await ProcessPendingCommands();
-                    CertDetailsViewModel.SetStatusFields(internalDataStatus, commandsStatus);
+                    await _applicationDispatcher.DispatchAsync(() => ShowMessage(details.ErrorCodes));
+                }
+                else
+                {
+                    CertDetailsViewModel.CertDetailsModel = details;
+                    CertDetailsViewModel.SetVerifyFields();
+
+                    if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                    {
+                        _taxCoreApiProxy.Configure(CertDetailsViewModel.CertDetailsModel.UniqueIdentifier, CertDetailsViewModel.CertDetailsModel.CommonName, CertDetailsViewModel.CertDetailsModel.ApiUrl);
+                        var internalDataStatus = await SubmitInternalData();
+                        var commandsStatus = await ProcessPendingCommands();
+                        CertDetailsViewModel.SetStatusFields(internalDataStatus, commandsStatus);
+                    }
                 }
             }
-            _applicationDispatcher.Dispatch(() => HideLoadingOverlay());
+            finally
+            {
+                _applicationDispatcher.Dispatch(() => HideLoadingOverlay());
+                _cardReadLock.Release();
+            }
         }
 
         private void HideLoadingOverlay()

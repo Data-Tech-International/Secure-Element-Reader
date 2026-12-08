@@ -58,6 +58,7 @@
 	<system:String x:Key="SeCertValid">SE низ сертификата је валидан</system:String>
 	<system:String x:Key="SelectPkiError">Грешка при бирању PKI сертификата</system:String>
 	<system:String x:Key="SelectSeError">Грешка при бирању SE сертификата</system:String>
+	<system:String x:Key="SeVersion">Верзија SE аплета:</system:String>
 	<system:String x:Key="SePinOK">SE ПИН је исправан</system:String>
 	<system:String x:Key="SePinWrong">SE ПИН је неисправан</system:String>
 	<system:String x:Key="SmartCardReader">Читач паметне картице</system:String>

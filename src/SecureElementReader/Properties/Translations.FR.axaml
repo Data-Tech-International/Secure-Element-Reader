@@ -58,6 +58,7 @@
 	<system:String x:Key="SeCertValid">Le certificat de l'ES est valide</system:String>
 	<system:String x:Key="SelectPkiError">Sélectionnez l'erreur de l'application de l'ICP</system:String>
 	<system:String x:Key="SelectSeError">Sélectionnez l'erreur de l'application de l'ES</system:String>
+	<system:String x:Key="SeVersion">Version de l'applet SE:</system:String>
 	<system:String x:Key="SePinOK">Le PIN de l'ES est CORRECT</system:String>
 	<system:String x:Key="SePinWrong">Le PIN de l'ES est INCORRECT</system:String>
 	<system:String x:Key="SmartCardReader">Lecteur de la carte à puce intelligente</system:String>

@@ -58,6 +58,17 @@ namespace SecureElementReader.Test.Services
         }
 
         [Theory]
+        [InlineData("000000020000000000000000", "2.0.0")]
+        [InlineData("000000030000000100000001", "3.1.1")]
+        [InlineData("000000030000000200000005", "3.2.5")]
+        [InlineData("0000000300000002", null)]
+        [InlineData("", null)]
+        public void ParseSeVersion_Test(string hex, string? expected)
+        {
+            Assert.Equal(expected, CardReaderService.ParseSeVersion(Convert.FromHexString(hex)));
+        }
+
+        [Theory]
         [InlineData("")]
         [InlineData("1234")]
         [InlineData("123")]

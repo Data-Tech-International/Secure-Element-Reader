@@ -37,5 +37,6 @@ namespace SecureElementReader.Models
         public X500DistinguishedName IssuerName { get; internal set; }
         public string SeVerificationInfo { get; set; }
         public string PkiVerificationInfo { get; set; }
+        public string SeVersion { get; internal set; }
     }
 }

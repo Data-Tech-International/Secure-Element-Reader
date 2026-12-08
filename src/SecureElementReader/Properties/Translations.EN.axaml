@@ -58,6 +58,7 @@
 	<system:String x:Key="SeCertValid">SE certificate chain is valid</system:String>
 	<system:String x:Key="SelectPkiError">Select PKI app error</system:String>
 	<system:String x:Key="SelectSeError">Select SE app error</system:String>
+	<system:String x:Key="SeVersion">SE Applet Version:</system:String>
 	<system:String x:Key="SePinOK">SE pin is OK</system:String>
 	<system:String x:Key="SePinWrong">SE pin is WRONG</system:String>
 	<system:String x:Key="SmartCardReader">Smart Card Reader</system:String>

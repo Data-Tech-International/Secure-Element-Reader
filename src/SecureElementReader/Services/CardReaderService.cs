@@ -20,6 +20,7 @@ namespace SecureElementReader.Services
         private readonly IApduCommandService _apduCommandService;
         private readonly ILogger _logger;
         private IsoReader _reader;
+        private ISCardReader? _cardReader;
         private readonly IContextFactory _contextFactory;
 
         public CardReaderService(IApduCommandService apduCommandService, ILogger logger, IContextFactory contextFactory)
@@ -32,17 +33,20 @@ namespace SecureElementReader.Services
 
         public VerifyPinModel VerifyPin(string pin)
         {
-            var verifyPinModel = new VerifyPinModel();
+            return InTransaction(() =>
+            {
+                var verifyPinModel = new VerifyPinModel();
 
-            CheckPkiPin(pin, _reader, verifyPinModel);
-            CheckSePin(pin, _reader, verifyPinModel);
+                CheckPkiPin(pin, _reader, verifyPinModel);
+                CheckSePin(pin, _reader, verifyPinModel);
 
-            return verifyPinModel;
+                return verifyPinModel;
+            });
         }
 
         private VerifyPinModel CheckPkiPin(string pin, IIsoReader reader, VerifyPinModel returnModel)
         {
-            var response = reader.Transmit(_apduCommandService.SelectPKIApp());
+            var response = SelectPkiApplet(reader);
             if (response.SW1 == 0x90)
             {
                 response = reader.Transmit(_apduCommandService.VerifyPkiPin(StringToByteArray(ToHax(pin))));
@@ -74,7 +78,7 @@ namespace SecureElementReader.Services
 
         private VerifyPinModel CheckSePin(string pin, IIsoReader reader, VerifyPinModel returnModel)
         {
-            var response = reader.Transmit(_apduCommandService.SelectSEApp());
+            var response = SelectApplet(reader, _apduCommandService.SelectSEApp());
             if (response.SW1 == 0x90)
             {
                 response = reader.Transmit(_apduCommandService.VerifySEPin(ConvertPinToByteArray(pin)));
@@ -102,12 +106,72 @@ namespace SecureElementReader.Services
 
         public CertDetailsModel GetCertDetails()
         {
-            var certDetailsModel = new CertDetailsModel();
+            return InTransaction(() =>
+            {
+                var certDetailsModel = new CertDetailsModel();
 
-            GetPkiDetails(_reader, certDetailsModel);
-            GetSeDetails(_reader, certDetailsModel);
+                GetPkiDetails(_reader, certDetailsModel);
+                GetSeDetails(_reader, certDetailsModel);
 
-            return certDetailsModel;
+                return certDetailsModel;
+            });
+        }
+
+        /// <summary>
+        /// Selects the PKI applet by its current AID (SE 3.1.1+), then by the legacy AID for older cards.
+        /// Newer cards answer the legacy AID only while the PKI applet is already selected, which is why
+        /// selecting it alone failed with 6A82 or 6E00 depending on what was selected before.
+        /// </summary>
+        private Response SelectPkiApplet(IIsoReader reader)
+        {
+            var response = SelectApplet(reader, _apduCommandService.SelectPKIApp());
+            return response.StatusWord == 0x9000
+                ? response
+                : SelectApplet(reader, _apduCommandService.SelectLegacyPKIApp());
+        }
+
+        /// <summary>
+        /// Runs a command sequence inside a PC/SC transaction, so another process (for example the
+        /// Windows smart card minidriver probing a newly inserted card) cannot select a different
+        /// applet between our SELECT and the commands that follow it.
+        /// </summary>
+        private T InTransaction<T>(Func<T> action)
+        {
+            var cardReader = _cardReader;
+            if (cardReader == null)
+            {
+                return action();
+            }
+
+            var error = cardReader.BeginTransaction();
+            if (error != SCardError.Success)
+            {
+                _logger.LogWarning($"Could not begin card transaction: {error}");
+                return action();
+            }
+
+            try
+            {
+                return action();
+            }
+            finally
+            {
+                cardReader.EndTransaction(SCardReaderDisposition.Leave);
+            }
+        }
+
+        /// <summary>
+        /// Sends a SELECT and logs a failed answer with the AID, so card state problems show up in the log.
+        /// </summary>
+        private Response SelectApplet(IIsoReader reader, CommandApdu select)
+        {
+            var response = reader.Transmit(select);
+            if (response.StatusWord != 0x9000)
+            {
+                _logger.LogWarning($"SELECT {BitConverter.ToString(select.Data ?? Array.Empty<byte>())} failed with SW {response.StatusWord:X4}");
+            }
+
+            return response;
         }
 
         private CertDetailsModel GetSeDetails(IIsoReader reader, CertDetailsModel model)
@@ -121,9 +185,10 @@ namespace SecureElementReader.Services
                     return model;
                 }
 
-                var response = reader.Transmit(_apduCommandService.SelectSEApp());
+                var response = SelectApplet(reader, _apduCommandService.SelectSEApp());
                 if (response.SW1 == 0x90)
                 {
+                    model.SeVersion = ReadSeVersion(reader);
                     response = reader.Transmit(_apduCommandService.GetSECert());
                     if (response.SW1 == 0x90)
                     {
@@ -164,6 +229,39 @@ namespace SecureElementReader.Services
             return model;
         }
 
+        private string ReadSeVersion(IIsoReader reader)
+        {
+            try
+            {
+                var response = reader.Transmit(_apduCommandService.GetSEVersion());
+                if (response.StatusWord == 0x9000)
+                {
+                    return ParseSeVersion(response.GetData()) ?? "N/A";
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Failed to read SE version with error: {ex}");
+            }
+
+            return "N/A";
+        }
+
+        /// <summary>
+        /// Parses the Get Secure Element Version response: three big-endian uint32 values (major, minor, patch).
+        /// </summary>
+        public static string? ParseSeVersion(byte[]? data)
+        {
+            if (data == null || data.Length != 12)
+            {
+                return null;
+            }
+
+            uint Segment(int offset) => (uint)(data[offset] << 24 | data[offset + 1] << 16 | data[offset + 2] << 8 | data[offset + 3]);
+
+            return $"{Segment(0)}.{Segment(4)}.{Segment(8)}";
+        }
+
         private CertDetailsModel GetPkiDetails(IIsoReader reader, CertDetailsModel model)
         {
             try
@@ -173,7 +271,7 @@ namespace SecureElementReader.Services
                     return model;
                 }
 
-                var response = reader.Transmit(_apduCommandService.SelectPKIApp());
+                var response = SelectPkiApplet(reader);
                 if (response.StatusWord == 0x9000)
                 {
                     response = reader.Transmit(_apduCommandService.GetPKICert());
@@ -275,7 +373,8 @@ namespace SecureElementReader.Services
                 var context = _contextFactory.Establish(SCardScope.User);
 
                 szReaders = context.GetReaders();
-                _reader = new IsoReader(context);
+                _cardReader = new SCardReader(context);
+                _reader = new IsoReader(_cardReader, true);
 
                 foreach (var sZReader in szReaders)
                 {
@@ -297,9 +396,11 @@ namespace SecureElementReader.Services
             _reader.Disconnect(SCardReaderDisposition.Leave);
         }
 
-        public byte[]? GetInternalData()
+        public byte[]? GetInternalData() => InTransaction(ReadInternalData);
+
+        private byte[]? ReadInternalData()
         {
-            var response = _reader.Transmit(_apduCommandService.SelectSEApp());
+            var response = SelectApplet(_reader, _apduCommandService.SelectSEApp());
             if (response.SW1 == 0x90)
             {
                 response = _reader.Transmit(_apduCommandService.GetExportInternalData());
@@ -318,9 +419,11 @@ namespace SecureElementReader.Services
             }
         }
 
-        public byte[]? GetAmountStatus()
+        public byte[]? GetAmountStatus() => InTransaction(ReadAmountStatus);
+
+        private byte[]? ReadAmountStatus()
         {
-            var response = _reader.Transmit(_apduCommandService.SelectSEApp());
+            var response = SelectApplet(_reader, _apduCommandService.SelectSEApp());
             if (response.SW1 == 0x90)
             {
                 response = _reader.Transmit(_apduCommandService.AmountStatus());
@@ -339,13 +442,15 @@ namespace SecureElementReader.Services
             }
         }
 
-        public List<CommandsStatusResult> ProcessingCommand(List<Command> commands)
+        public List<CommandsStatusResult> ProcessingCommand(List<Command> commands) => InTransaction(() => SendCommands(commands));
+
+        private List<CommandsStatusResult> SendCommands(List<Command> commands)
         {
             var result = new List<CommandsStatusResult>();
 
             try
             {
-                var response = _reader.Transmit(_apduCommandService.SelectSEApp());
+                var response = SelectApplet(_reader, _apduCommandService.SelectSEApp());
 
                 if (response.SW1 == 0x90 && response.SW2 == 0x00)
                 {
