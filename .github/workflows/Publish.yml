@@ -27,11 +27,11 @@ jobs:
             os_name: win-x64
             
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v2
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 6.0.x
       
@@ -130,21 +130,21 @@ jobs:
           dest: ${{ steps.gitversion.outputs.semVer }}.${{ matrix.os_name }}.zip   
           
       - name: Upload macos artifacts 
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         if: matrix.os == 'macos-latest'
         with:
           name: ${{ steps.gitversion.outputs.semVer }}.${{ matrix.os_name }}.zip
           path: /Users/runner/work/Secure-Element-Reader/Secure-Element-Reader/${{ steps.gitversion.outputs.semVer }}.${{ matrix.os_name }}.zip           
                 
       - name: Upload ${{ matrix.name }} artifacts 
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
           name: ${{ steps.gitversion.outputs.semVer }}.${{ matrix.os_name }}.zip
           path: ${{ steps.gitversion.outputs.semVer }}.${{ matrix.os_name }}.zip  
           
       - name: Upload ${{ matrix.name }} artifacts 
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         if: matrix.os == 'windows-latest'
         with:
           name: ${{ steps.gitversion.outputs.semVer }}.${{ matrix.os_name }}.zip
@@ -197,4 +197,9 @@ jobs:
           release-url: ${{ steps.create_release.outputs.upload_url }}
           
       - name: Delete Build Artifact
-        uses: joutvhu/delete-artifact@v1.0.1
+        uses: geekyeggo/delete-artifact@v5
+        with:
+          name: |
+            ${{ needs.build.outputs.semVer }}.osx-x64.zip
+            ${{ needs.build.outputs.semVer }}.win-x64.zip
+            ${{ needs.build.outputs.semVer }}.linux-x64.zip
