@@ -36,7 +36,7 @@
 	</UserControl.Styles>
 
  <Border Background="#e8e8e8">
-	 <Grid x:Name="CertView" ColumnDefinitions="5,700,90,5" RowDefinitions="8,350,8,18,18,18,18">
+	 <Grid x:Name="CertView" ColumnDefinitions="5,700,90,5" RowDefinitions="8,390,8,18,18,18,18">
 
 			 <Rectangle Fill="Gray" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Height="2" VerticalAlignment="Center"/>
 		 
@@ -50,6 +50,7 @@
 				 <Grid.RowDefinitions>
 					 <RowDefinition Height="18"/>
 					 <RowDefinition Height="60"/>
+					 <RowDefinition Height="30"/>
 					 <RowDefinition Height="30"/>
 					 <RowDefinition Height="30"/>
 					 <RowDefinition Height="30"/>
@@ -76,6 +77,9 @@
 				 <TextBox Grid.Column="1" Grid.Row="6" Margin="4" Classes="h1" Text="{Binding CertDetailsModel.CommonName}"/>
 				 <TextBox Grid.Column="1" Grid.Row="7" Margin="4" Classes="h1" Text="{Binding CertDetailsModel.IssuerName}"/>
 				 <TextBox Grid.Column="1" Grid.Row="8" Margin="4" Classes="h1" Text="{Binding CertDetailsModel.ApiUrl}"/>
+
+				 <TextBlock Grid.Column="0" Grid.Row="9" Margin="9,4" Classes="h2" Text="{DynamicResource SeVersion}"/>
+				 <TextBox Grid.Column="1" Grid.Row="9" Margin="4" Classes="h1" Text="{Binding CertDetailsModel.SeVersion}"/>
 
 				 <TextBlock Grid.Column="2" Grid.Row="2" Margin="4" Classes="h2" Text="{DynamicResource GivenName}"/>
 				 <TextBlock Grid.Column="2" Grid.Row="3" Margin="4" Classes="h2" Text="{DynamicResource SurName}"/>

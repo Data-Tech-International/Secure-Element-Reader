@@ -7,7 +7,16 @@ namespace SecureElementReader.Services
 {
     public class ApduCommandService : IApduCommandService
     {
-        public CommandApdu SelectPKIApp()
+        /// <summary>Selects the PKI applet on cards with SE applet version 3.1.1 or newer.</summary>
+        public CommandApdu SelectPKIApp() => SelectPKIApp(new byte[] { 0xA0, 0x00, 0x00, 0x03, 0x97, 0x42, 0x54, 0x46, 0x59, 0x00, 0x09 });
+
+        /// <summary>
+        /// Selects the PKI applet on cards older than 3.1.1. Newer cards answer this AID only while the
+        /// PKI applet is already selected, so use it as a fallback after <see cref="SelectPKIApp()"/>.
+        /// </summary>
+        public CommandApdu SelectLegacyPKIApp() => SelectPKIApp(new byte[] { 0xA0, 0x00, 0x00, 0x03, 0x97, 0x42, 0x54, 0x46, 0x59, 0x02, 0x01 });
+
+        private static CommandApdu SelectPKIApp(byte[] aid)
         {
             return new CommandApdu(IsoCase.Case3Short, SCardProtocol.T1)
             {
@@ -15,7 +24,7 @@ namespace SecureElementReader.Services
                 Instruction = InstructionCode.SelectFile,
                 P1 = (byte)ApduP1.Default,
                 P2 = (byte)ApduP2.Default,
-                Data = new byte[] { 0xA0, 0x00, 0x00, 0x03, 0x97, 0x42, 0x54, 0x46, 0x59, 0x02, 0x01 }
+                Data = aid
             };
         }
 
@@ -39,6 +48,17 @@ namespace SecureElementReader.Services
                 INS = (byte)ApduInstructions.ExportCert,
                 P1 = (byte)ApduP1.Default,
                 P2 = (byte)ApduP2.Default
+            };
+        }
+
+        public CommandApdu GetSEVersion()
+        {
+            return new CommandApdu(IsoCase.Case2Short, SCardProtocol.T1)
+            {
+                CLA = (byte)ApduClasses.SelectCommand,
+                INS = (byte)ApduInstructions.GetSEVersion,
+                P1 = 0x00,
+                P2 = 0x00
             };
         }
 

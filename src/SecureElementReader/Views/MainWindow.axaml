@@ -12,7 +12,7 @@
 		ExtendClientAreaChromeHints="NoChrome"
 		ExtendClientAreaTitleBarHeightHint="-1"
 		CanResize="false"
-		Width="800" Height="580"
+		Width="800" Height="620"
 		Icon="/Assets/taxcore.png"
         Title="Secure Element Reader App"
 		Background="#e8e8e8"
@@ -40,9 +40,9 @@
 		</Style>
 	</Window.Styles>
   
-	<Grid x:Name="BaseWindowGrid" Width="800" Height="580">		
+	<Grid x:Name="BaseWindowGrid" Width="800" Height="620">		
 		<Grid x:Name="DefinedGrid"
-			  ColumnDefinitions="100,100,100,100,100,100,100,100" RowDefinitions="30,100,450">		
+			  ColumnDefinitions="100,100,100,100,100,100,100,100" RowDefinitions="30,100,490">		
 			<DockPanel x:Name="Titlebar" Grid.Column="0" Grid.ColumnSpan="8" Grid.Row="0" Width="800">
 				<titlebars:WindowsTitleBar IsSeamless="True"></titlebars:WindowsTitleBar>
 				<titlebars:MacosTitleBar IsSeamless="False"></titlebars:MacosTitleBar>
