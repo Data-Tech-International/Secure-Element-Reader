@@ -16,6 +16,9 @@ jobs:
       semVer: ${{ steps.gitversion.outputs.semVer }}
       gitSha: ${{ steps.gitversion.outputs.Sha }}
     strategy:
+      # Keep building the other platforms when one fails (for example macOS
+      # notarization), so Windows and Linux can still be released.
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
         include:
@@ -154,52 +157,44 @@ jobs:
     name: Publish
     runs-on: ubuntu-latest
     needs: build
+    # Run even when some build jobs failed: every platform that built is released.
+    if: ${{ !cancelled() && needs.build.outputs.semVer != '' }}
+    permissions:
+      contents: write   # create the tag and release, upload files
+      actions: write    # delete build artifacts
 
     steps:
-      
-      - uses: actions/download-artifact@v4.1.7
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4.1.7
         with:
-          name: ${{ needs.build.outputs.semVer }}.osx-x64.zip
-          
-      - uses: actions/download-artifact@v4.1.7
-        with:
-          name: ${{ needs.build.outputs.semVer }}.win-x64.zip
-          
-      - uses: actions/download-artifact@v4.1.7
-        with:
-          name: ${{ needs.build.outputs.semVer }}.linux-x64.zip         
-        
-      - name: Create Tag
-        uses: Yanjingzhu/FirstJSAction@v1.3
-        with:            
-          tag: ${{ needs.build.outputs.semVer }}         
-          message: ${{ needs.build.outputs.semVer }}
-          commit: ${{ needs.build.outputs.gitSha }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-          
-      - name: Create release        
-        uses: actions/create-release@v1
-        id: create_release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          pattern: ${{ needs.build.outputs.semVer }}.*.zip
+          merge-multiple: true
+
+      - name: Check artifacts
+        run: |
+          shopt -s nullglob
+          zips=( ${{ needs.build.outputs.semVer }}.*.zip )
+          if [ ${#zips[@]} -eq 0 ]; then echo "::error::No platform was built, nothing to release"; exit 1; fi
+          for os in win-x64 linux-x64 osx-x64; do
+            test -f "${{ needs.build.outputs.semVer }}.$os.zip" || echo "::warning::$os build missing; releasing without it. Re-run its failed job to add it to this release."
+          done
+          ls -l "${zips[@]}"
+
+      # Creates the tag and release if they do not exist yet, otherwise adds the files to the
+      # existing release. Each platform is released on its own: re-running a failed build job
+      # later uploads that platform's zip to the same release.
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.build.outputs.semVer }}
-          release_name: ${{ needs.build.outputs.semVer }}
+          name: ${{ needs.build.outputs.semVer }}
+          target_commitish: ${{ needs.build.outputs.gitSha }}
+          files: ${{ needs.build.outputs.semVer }}.*.zip
+          fail_on_unmatched_files: true
 
-      - name: Publish release         
-        uses: csexton/release-asset-action@v2
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}         
-          files: |
-            ${{ needs.build.outputs.semVer }}.win-x64.zip            
-            ${{ needs.build.outputs.semVer }}.osx-x64.zip
-            ${{ needs.build.outputs.semVer }}.linux-x64.zip
-          release-url: ${{ steps.create_release.outputs.upload_url }}
-          
       - name: Delete Build Artifact
         uses: geekyeggo/delete-artifact@v5
         with:
-          name: |
-            ${{ needs.build.outputs.semVer }}.osx-x64.zip
-            ${{ needs.build.outputs.semVer }}.win-x64.zip
-            ${{ needs.build.outputs.semVer }}.linux-x64.zip
+          name: ${{ needs.build.outputs.semVer }}.*.zip
+          failOnError: false
