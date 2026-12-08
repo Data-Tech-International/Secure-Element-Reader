@@ -8,7 +8,7 @@ Pour lire ce manuel dans différentes langues, veuillez choisir :
 
 Si vous voulez télécharger la dernière version de l'application, veuillez cliquer sur les [Releases](https://github.com/Data-Tech-International/Secure-Element-Reader/releases) et sélectionnez la version de l'application selon votre système d'opérations (Windows, Linux ou Mac)
 
-![image](https://user-images.githubusercontent.com/107615589/187879703-46b617f5-5671-43b4-b70b-182f72833afa.png)
+![Fenêtre principale de Secure Element Reader](docs/images/screenshot-fr.png)
 
 # Aperçu
 

@@ -8,7 +8,7 @@
  
  Ако желите да преузмете последњу верзију апликације, посетите страницу [Releases](https://github.com/Data-Tech-International/Secure-Element-Reader/releases) и одаберите једну од опција у складу Вашим оперативном системом (Windows, Linux или Mac).
  
-![image](https://user-images.githubusercontent.com/106304412/185735128-6f382d77-9f6c-41f3-93a4-77850f7271a8.PNG)
+![Главни прозор апликације Secure Element Reader](docs/images/screenshot-sr.png)
 
 
 # Увод

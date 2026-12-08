@@ -8,7 +8,7 @@ To read this in other languages please select:
  
 If you want to download the latest version of the app, go to the [Releases](https://github.com/Data-Tech-International/Secure-Element-Reader/releases) and select the version of the app according to your operating system (Windows, Linux or Mac). 
  
-![image](https://user-images.githubusercontent.com/106304412/185734800-48b13d46-52bb-4697-9fa8-b5fcad0a7a7a.PNG)
+![Secure Element Reader main window](docs/images/screenshot-en.png)
 
 
 # Overview
